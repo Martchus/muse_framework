@@ -23,6 +23,7 @@
 #include "fluidsynth.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include <fluidsynth.h>
 
@@ -71,6 +72,7 @@ FluidSynth::FluidSynth(const AudioSourceParams& params)
 {
     m_fluid = std::make_shared<Fluid>();
     m_midiOutPort = midiOutPort();
+    m_midiConfiguration = midiConfiguration();
 }
 
 bool FluidSynth::isValid() const
@@ -146,6 +148,13 @@ Ret FluidSynth::init(const OutputSpec& spec)
         fluid_settings_setint(m_fluid->settings, "synth.iir-lowpass-filter.active", use ? 1 : 0);
         m_flushSoundRequested = true;
     });
+
+    if (m_midiConfiguration) {
+        m_midiOutputVelocityGain = m_midiConfiguration->midiOutputVelocityGain();
+        m_midiConfiguration->midiOutputVelocityGainChanged().onReceive(this, [this](double gain) {
+            m_midiOutputVelocityGain = gain;
+        });
+    }
 
     m_sequencer.setOnOffStreamFlushed([this]() {
         m_flushSoundRequested = true;
@@ -255,16 +264,26 @@ bool FluidSynth::handleEvent(const midi::Event& event)
     }
 
     if (m_midiOutPort) {
+        auto outEvent = midi::Event(event);
+        auto shouldSend = true;
         if (STAFF_TO_MIDIOUT_CHANNEL && event.isChannelVoice()) {
             int staff = m_sequencer.lastStaff();
             if (staff >= 0) {
-                int channel = staff % 16;
-                midi::Event me(event);
-                me.setChannel(channel);
-                m_midiOutPort->sendEvent(me);
+                outEvent.setChannel(staff % 16);
+            } else {
+                shouldSend = false;
             }
-        } else {
-            m_midiOutPort->sendEvent(event);
+        }
+        if (shouldSend) {
+            if (outEvent.opcode() == Event::Opcode::NoteOn && outEvent.velocity7() > 0) {
+                const auto gain = m_midiOutputVelocityGain.load();
+                if (gain != 1.0) {
+                    const auto velocity = std::clamp(
+                        static_cast<int>(std::lround(outEvent.velocity7() * gain)), 1, 127);
+                    outEvent.setVelocity7(static_cast<uint8_t>(velocity));
+                }
+            }
+            m_midiOutPort->sendEvent(outEvent);
         }
     }
 

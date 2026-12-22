@@ -49,11 +49,16 @@ public:
     void setUseMIDI20Output(bool use) override;
     async::Channel<bool> useMIDI20OutputChanged() const override;
 
+    double midiOutputVelocityGain() const override;
+    void setMidiOutputVelocityGain(double gain) override;
+    async::Channel<double> midiOutputVelocityGainChanged() const override;
+
 private:
     async::Notification m_midiInputDeviceIdChanged;
     async::Notification m_midiOutputDeviceIdChanged;
     async::Channel<bool> m_useRemoteControlChanged;
     async::Channel<bool> m_useMIDI20OutputChanged;
+    async::Channel<double> m_midiOutputVelocityGainChanged;
 };
 }
 

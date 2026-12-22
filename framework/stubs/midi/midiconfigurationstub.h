@@ -47,6 +47,10 @@ public:
     bool useMIDI20Output() const override;
     void setUseMIDI20Output(bool use) override;
     async::Channel<bool> useMIDI20OutputChanged() const override;
+
+    double midiOutputVelocityGain() const override;
+    void setMidiOutputVelocityGain(double gain) override;
+    async::Channel<double> midiOutputVelocityGainChanged() const override;
 };
 }
 

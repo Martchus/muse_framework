@@ -88,3 +88,18 @@ async::Channel<bool> MidiConfigurationStub::useMIDI20OutputChanged() const
     static async::Channel<bool> ch;
     return ch;
 }
+
+double MidiConfigurationStub::midiOutputVelocityGain() const
+{
+    return 1.0;
+}
+
+void MidiConfigurationStub::setMidiOutputVelocityGain(double)
+{
+}
+
+async::Channel<double> MidiConfigurationStub::midiOutputVelocityGainChanged() const
+{
+    static async::Channel<double> ch;
+    return ch;
+}

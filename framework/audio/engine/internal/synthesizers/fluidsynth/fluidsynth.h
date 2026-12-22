@@ -23,6 +23,7 @@
 #ifndef MUSE_AUDIO_FLUIDSYNTH_H
 #define MUSE_AUDIO_FLUIDSYNTH_H
 
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -31,6 +32,7 @@
 
 #include "global/modularity/ioc.h"
 #include "midi/imidioutport.h"
+#include "midi/imidiconfiguration.h"
 
 #include "../abstractsynthesizer.h"
 #include "fluidsequencer.h"
@@ -40,6 +42,7 @@ struct Fluid;
 class FluidSynth : public AbstractSynthesizer
 {
     GlobalInject<midi::IMidiOutPort> midiOutPort;
+    GlobalInject<midi::IMidiConfiguration> midiConfiguration;
 
 public:
     FluidSynth(const audio::AudioSourceParams& params);
@@ -113,6 +116,7 @@ private:
 
     std::shared_ptr<Fluid> m_fluid;
     std::shared_ptr<midi::IMidiOutPort> m_midiOutPort;
+    std::shared_ptr<midi::IMidiConfiguration> m_midiConfiguration;
 
     FluidSequencer m_sequencer;
     std::set<io::path_t> m_sfontPaths;
@@ -122,6 +126,7 @@ private:
 
     bool m_flushSoundRequested = false;
     bool m_midiOnlyOutput = false;
+    std::atomic<double> m_midiOutputVelocityGain { 1.0 };
 };
 
 using FluidSynthPtr = std::shared_ptr<FluidSynth>;

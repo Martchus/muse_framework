@@ -34,6 +34,7 @@ static const Settings::Key USE_REMOTE_CONTROL_KEY(module_name, "io/midi/useRemot
 static const Settings::Key MIDI_INPUT_DEVICE_ID(module_name, "io/inputDeviceId");
 static const Settings::Key MIDI_OUTPUT_DEVICE_ID(module_name, "io/outputDeviceId");
 static const Settings::Key USE_MIDI20_OUTPUT_KEY(module_name, "io/midi/useMIDI20Output");
+static const Settings::Key MIDI_OUTPUT_VELOCITY_GAIN_KEY(module_name, "io/midi/outputVelocityGain");
 
 void MidiConfiguration::init()
 {
@@ -55,6 +56,11 @@ void MidiConfiguration::init()
     settings()->setDefaultValue(USE_MIDI20_OUTPUT_KEY, Val(true));
     settings()->valueChanged(USE_MIDI20_OUTPUT_KEY).onReceive(this, [this](const Val& val) {
         m_useMIDI20OutputChanged.send(val.toBool());
+    });
+
+    settings()->setDefaultValue(MIDI_OUTPUT_VELOCITY_GAIN_KEY, Val(1.0));
+    settings()->valueChanged(MIDI_OUTPUT_VELOCITY_GAIN_KEY).onReceive(this, [this](const Val& val) {
+        m_midiOutputVelocityGainChanged.send(val.toDouble());
     });
 }
 
@@ -121,4 +127,19 @@ void MidiConfiguration::setUseMIDI20Output(bool use)
 async::Channel<bool> MidiConfiguration::useMIDI20OutputChanged() const
 {
     return m_useMIDI20OutputChanged;
+}
+
+double MidiConfiguration::midiOutputVelocityGain() const
+{
+    return settings()->value(MIDI_OUTPUT_VELOCITY_GAIN_KEY).toDouble();
+}
+
+void MidiConfiguration::setMidiOutputVelocityGain(double gain)
+{
+    settings()->setSharedValue(MIDI_OUTPUT_VELOCITY_GAIN_KEY, Val(gain));
+}
+
+async::Channel<double> MidiConfiguration::midiOutputVelocityGainChanged() const
+{
+    return m_midiOutputVelocityGainChanged;
 }
