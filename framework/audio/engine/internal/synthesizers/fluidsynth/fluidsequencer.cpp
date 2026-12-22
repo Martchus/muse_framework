@@ -22,7 +22,9 @@
 
 #include "fluidsequencer.h"
 
+#include <map>
 #include <set>
+#include <utility>
 
 #include "global/interpolation.h"
 
@@ -120,6 +122,33 @@ const ChannelMap& FluidSequencer::channels() const
 int FluidSequencer::lastStaff() const
 {
     return m_lastStaff;
+}
+
+std::vector<midi::Event> FluidSequencer::activeNoteOnEventsAt(msecs_t position) const
+{
+    auto activeNotes = std::map<std::pair<channel_t, note_idx_t>, midi::Event>();
+    for (auto it = m_mainStreamEvents.cbegin(); it != m_mainStreamEvents.cend() && it->first <= position; ++it) {
+        if (it == m_currentMainSequenceIt) {
+            break;
+        }
+        for (const auto& event : it->second) {
+            const auto& midiEvent = std::get<midi::Event>(event);
+            const auto key = std::make_pair(midiEvent.channel(), midiEvent.note());
+            if (midiEvent.opcode() == midi::Event::Opcode::NoteOn && midiEvent.velocity7() > 0) {
+                activeNotes[key] = midiEvent;
+            } else if (midiEvent.opcode() == midi::Event::Opcode::NoteOff
+                       || (midiEvent.opcode() == midi::Event::Opcode::NoteOn && midiEvent.velocity7() == 0)) {
+                activeNotes.erase(key);
+            }
+        }
+    }
+
+    auto result = std::vector<midi::Event>();
+    result.reserve(activeNotes.size());
+    for (const auto& [_, event] : activeNotes) {
+        result.push_back(event);
+    }
+    return result;
 }
 
 void FluidSequencer::addPlaybackEvents(EventSequenceMap& destination, const mpe::PlaybackEventsMap& events, const bool isMainStream)

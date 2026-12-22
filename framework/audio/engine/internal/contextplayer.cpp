@@ -70,7 +70,9 @@ void ContextPlayer::onStatusChanged(const PlaybackStatus status)
         }
     } else {
         m_isActive.set(false);
-        flushAllTracks();
+        if (status == PlaybackStatus::Stopped) {
+            flushAllTracks();
+        }
     }
 }
 
@@ -247,7 +249,7 @@ void ContextPlayer::resume(const secs_t delay)
     }
 
     m_countDown = delay;
-    seek(m_currentPosition);
+    seek(m_currentPosition, false /*flushSound*/);
     m_status.set(PlaybackStatus::Running);
 }
 

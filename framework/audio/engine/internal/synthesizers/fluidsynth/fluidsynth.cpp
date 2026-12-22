@@ -186,17 +186,16 @@ void FluidSynth::doFlushSound()
         // - We could record which groups/channels we sent something or which channels were scheduled in the sequencer.
         // - We could send all events at once.
         int lowerBound = 0;
-        int upperBound = 0;
+        int upperBound = min(channelCount, 16);
         if (STAFF_TO_MIDIOUT_CHANNEL) {
             int channel = m_sequencer.lastStaff();
-            if (channel < 0) {
-                return;
+            if (channel >= 0) {
+                channel = channel % 16;
+                lowerBound = channel;
+                upperBound = channel + 1;
+            } else {
+                upperBound = 0;
             }
-            channel = channel % 16;
-            lowerBound = channel;
-            upperBound = channel + 1;
-        } else {
-            upperBound = min(channelCount, 16);
         }
         for (int i = lowerBound; i < upperBound; i++) {
             muse::midi::Event e(muse::midi::Event::Opcode::ControlChange, muse::midi::Event::MessageType::ChannelVoice20);
@@ -216,6 +215,13 @@ void FluidSynth::doFlushSound()
             e.setChannel(i);
             e.setData(0x80000000);
             m_midiOutPort->sendEvent(e);
+        }
+    }
+
+    if (m_sequencer.isActive()) {
+        // Resuming or seeking inside a sustained note must not lose it.
+        for (const auto& event : m_sequencer.activeNoteOnEventsAt(m_sequencer.playbackPosition())) {
+            handleEvent(event);
         }
     }
 }

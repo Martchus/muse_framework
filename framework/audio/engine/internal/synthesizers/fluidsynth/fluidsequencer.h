@@ -50,6 +50,7 @@ public:
 
     const ChannelMap& channels() const;
     int lastStaff() const;
+    std::vector<midi::Event> activeNoteOnEventsAt(msecs_t position) const;
 
 private:
     void updateMainStreamEvents(const mpe::PlaybackEventsMap& events, const mpe::DynamicAutomationLayers& dynamics) override;

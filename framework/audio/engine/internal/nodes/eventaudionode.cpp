@@ -60,7 +60,9 @@ void EventAudioNode::onModeChanged(const ProcessMode mode)
     }
 
     m_synth->setMode(mode);
-    m_synth->flushSound();
+    if (mode == ProcessMode::PlayingOffline || mode == ProcessMode::Undefined) {
+        m_synth->flushSound();
+    }
 }
 
 void EventAudioNode::onOutputSpecChanged(const OutputSpec& spec)
