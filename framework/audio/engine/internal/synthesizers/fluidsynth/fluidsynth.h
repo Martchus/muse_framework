@@ -100,7 +100,8 @@ private:
 
     void doFlushSound();
 
-    bool processSequence(const FluidSequencer::EventSequence& sequence, const samples_t samples, float* buffer);
+    bool isMidiOnlyOutput() const;
+    bool processSequence(const FluidSequencer::EventSequence& sequence, const samples_t samples, float* buffer, bool midiOnlyOutput);
     bool handleEvent(const midi::Event& event);
 
     void updateExpressionLevels();
@@ -120,6 +121,7 @@ private:
     KeyTuning m_tuning;
 
     bool m_flushSoundRequested = false;
+    bool m_midiOnlyOutput = false;
 };
 
 using FluidSynthPtr = std::shared_ptr<FluidSynth>;

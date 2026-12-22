@@ -22,6 +22,8 @@
 
 #include "fluidsynth.h"
 
+#include <algorithm>
+
 #include <fluidsynth.h>
 
 #include "audio/common/audioerrors.h"
@@ -406,6 +408,11 @@ void FluidSynth::setPlaybackPosition(const TimePosition& position)
     }
 }
 
+bool FluidSynth::isMidiOnlyOutput() const
+{
+    return m_midiOutPort && m_midiOutPort->isConnected() && m_midiOutPort->deviceID() != NONE_DEVICE_ID;
+}
+
 samples_t FluidSynth::process(float* buffer, samples_t samplesPerChannel)
 {
     IF_ASSERT_FAILED(samplesPerChannel > 0) {
@@ -415,6 +422,18 @@ samples_t FluidSynth::process(float* buffer, samples_t samplesPerChannel)
     if (m_flushSoundRequested) {
         doFlushSound();
         m_flushSoundRequested = false;
+    }
+
+    const auto midiOnlyOutput = isMidiOnlyOutput();
+    if (midiOnlyOutput != m_midiOnlyOutput) {
+        if (!midiOnlyOutput) {
+            // Discard notes/controllers left in the synth while only MIDI output was active.
+            doFlushSound();
+        }
+        m_midiOnlyOutput = midiOnlyOutput;
+    }
+    if (midiOnlyOutput) {
+        std::fill_n(buffer, samplesPerChannel * FLUID_AUDIO_CHANNELS_COUNT, 0.0f);
     }
 
     const msecs_t nextMsecs = samplesToMsecs(samplesPerChannel, m_outputSpec.sampleRate);
@@ -434,7 +453,7 @@ samples_t FluidSynth::process(float* buffer, samples_t samplesPerChannel)
             break;
         }
 
-        if (!processSequence(it->second, durationInSamples, buffer + sampleOffset * FLUID_AUDIO_CHANNELS_COUNT)) {
+        if (!processSequence(it->second, durationInSamples, buffer + sampleOffset * FLUID_AUDIO_CHANNELS_COUNT, midiOnlyOutput)) {
             return 0;
         }
 
@@ -444,7 +463,7 @@ samples_t FluidSynth::process(float* buffer, samples_t samplesPerChannel)
     return samplesPerChannel;
 }
 
-bool FluidSynth::processSequence(const FluidSequencer::EventSequence& sequence, const samples_t samples, float* buffer)
+bool FluidSynth::processSequence(const FluidSequencer::EventSequence& sequence, const samples_t samples, float* buffer, bool midiOnlyOutput)
 {
     if (!sequence.empty()) {
         m_tuning.reset();
@@ -456,7 +475,7 @@ bool FluidSynth::processSequence(const FluidSequencer::EventSequence& sequence, 
 
     fluid_synth_tune_notes(m_fluid->synth, 0, 0, m_tuning.size(), m_tuning.keys.data(), m_tuning.pitches.data(), true);
 
-    if (samples == 0) {
+    if (samples == 0 || midiOnlyOutput) {
         return true;
     }
 
