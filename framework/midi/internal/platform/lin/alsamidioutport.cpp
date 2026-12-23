@@ -78,6 +78,8 @@ std::vector<MidiDevice> AlsaMidiOutPort::availableDevices() const
     const unsigned int cap = SND_SEQ_PORT_CAP_SUBS_WRITE | SND_SEQ_PORT_CAP_WRITE;
     const unsigned int type_hw = SND_SEQ_PORT_TYPE_HARDWARE;
     const unsigned int type_sw = SND_SEQ_PORT_TYPE_SOFTWARE;
+    const unsigned int type_synth = SND_SEQ_PORT_TYPE_SYNTHESIZER;
+    const unsigned int type_app = SND_SEQ_PORT_TYPE_APPLICATION;
 
     std::vector<MidiDevice> ret;
 
@@ -113,7 +115,9 @@ std::vector<MidiDevice> AlsaMidiOutPort::availableDevices() const
             uint32_t types = snd_seq_port_info_get_type(pinfo);
             uint32_t caps = snd_seq_port_info_get_capability(pinfo);
 
-            bool canConnect = ((caps & cap) == cap) && (((types & type_hw) == type_hw) || ((types & type_sw) == type_sw));
+            bool canConnect = ((caps & cap) == cap)
+                && (((types & type_hw) == type_hw) || ((types & type_sw) == type_sw)
+                    || ((types & type_synth) == type_synth) || ((types & type_app) == type_app));
 
             if (canConnect) {
                 MidiDevice dev;
