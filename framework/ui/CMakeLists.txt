@@ -90,14 +90,6 @@ target_sources(muse_ui PRIVATE
     view/qmltooltip.h
     view/qmltranslation.cpp
     view/qmltranslation.h
-    view/widgetdialog.h
-    view/widgetnavigationfix.cpp
-    view/widgetnavigationfix.h
-    view/widgetstatestore.cpp
-    view/widgetstatestore.h
-    view/widgetstyle.cpp
-    view/widgetstyle.h
-    view/widgetutils.h
 )
 
 if (MUSE_MODULE_ACTIONS_SUPPORT)
@@ -172,7 +164,6 @@ endif()
 
 if (MUSE_QT_SUPPORT)
     target_link_libraries(muse_ui PUBLIC Qt::Quick)
-    target_link_libraries(muse_ui PRIVATE Qt::Widgets)
 
     if (OS_IS_LIN)
         target_link_libraries(muse_ui PRIVATE Qt::DBus)

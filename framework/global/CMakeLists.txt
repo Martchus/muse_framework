@@ -259,7 +259,7 @@ if (MUSE_QT_SUPPORT)
     # so that other modules get them transitively.
     target_link_libraries(muse_global PUBLIC Qt::Core Qt::Gui Qt::Qml)
 
-    target_link_libraries(muse_global PRIVATE Qt::Quick Qt::Widgets)
+    target_link_libraries(muse_global PRIVATE Qt::Quick)
 endif()
 
 target_link_libraries(muse_global PRIVATE ${CMAKE_DL_LIBS})

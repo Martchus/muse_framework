@@ -23,7 +23,7 @@
 #include "uicontextconfiguration.h"
 
 #include <QScreen>
-#include <QApplication>
+#include <QGuiApplication>
 #include <QOperatingSystemVersion>
 
 using namespace muse::ui;
@@ -33,7 +33,7 @@ constexpr double DEFAULT_DPI = 96;
 QScreen* UiContextConfiguration::screen() const
 {
     if (!mainWindow()) {
-        return QApplication::primaryScreen();
+        return QGuiApplication::primaryScreen();
     }
     return mainWindow()->screen();
 }

@@ -25,12 +25,10 @@ endif()
 set(qt_components
     Core
     Gui
-    Widgets
     Network
     Qml
     Quick
     QuickControls2
-    QuickWidgets
     Xml
     Svg
     ShaderTools
@@ -41,12 +39,10 @@ set(qt_components
 set(QT_LIBRARIES
     Qt::Core
     Qt::Gui
-    Qt::Widgets
     Qt::Network
     Qt::Qml
     Qt::Quick
     Qt::QuickControls2
-    Qt::QuickWidgets
     Qt::Xml
     Qt::Svg
 

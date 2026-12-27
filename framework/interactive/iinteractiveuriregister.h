@@ -30,10 +30,6 @@
 
 class QWidget;
 
-namespace muse::ui {
-class WidgetDialog;
-}
-
 namespace muse::interactive {
 class IInteractiveUriRegister : MODULE_GLOBAL_INTERFACE
 {
@@ -58,10 +54,8 @@ public:
     }
 
     template<typename T>
-    void registerWidgetUri(const Uri& uri)
+    void registerWidgetUri(const Uri&)
     {
-        static_assert(std::is_base_of<muse::ui::WidgetDialog, T>::value, "T must derive from muse::ui::WidgetDialog");
-        registerUri(uri, ContainerMeta(ContainerMeta::Type::QWidgetDialog, qRegisterMetaType<T>()));
     }
 
     virtual void unregisterUri(const Uri& uri) = 0;

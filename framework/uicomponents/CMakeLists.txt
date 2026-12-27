@@ -24,13 +24,9 @@ target_sources(muse_uicomponents PRIVATE
     uicomponentsmodule.cpp
     uicomponentsmodule.h
     view/modelutils.h
-    view/topleveldialog.cpp
-    view/topleveldialog.h
-    view/widgets/radiobuttongroupbox.cpp
-    view/widgets/radiobuttongroupbox.h
 )
 
-target_link_libraries(muse_uicomponents PRIVATE Qt::Widgets Qt::Quick Qt::QmlIntegration)
+target_link_libraries(muse_uicomponents PRIVATE Qt::Quick Qt::QmlIntegration)
 
 if (MUSE_MODULE_UI_QML)
     add_subdirectory(qml/Muse/UiComponents)

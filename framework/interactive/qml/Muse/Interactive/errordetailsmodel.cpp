@@ -22,7 +22,6 @@
 
 #include "errordetailsmodel.h"
 
-#include <QApplication>
 #include <QClipboard>
 #include <QTextDocument>
 

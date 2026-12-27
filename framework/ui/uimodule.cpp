@@ -39,7 +39,6 @@
 #include "internal/navigationcontroller.h"
 #include "internal/dragcontroller.h"
 #include "view/iconcodes.h"
-#include "view/widgetstyle.h"
 
 #ifdef Q_OS_MAC
 #include "internal/platform/macos/macosplatformtheme.h"
@@ -144,9 +143,6 @@ void UiModule::onAllInited(const IApplication::RunMode& mode)
     }
 
     m_theme->init();
-
-    m_widgetStyle = new WidgetStyle(m_theme); // becomes owned by QApplication
-    m_widgetStyle->init();
 }
 
 void UiModule::onDeinit()

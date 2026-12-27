@@ -32,7 +32,6 @@ class ThemeApi;
 
 namespace muse::ui {
 class UiConfiguration;
-class WidgetStyle;
 
 #ifdef Q_OS_MAC
 class MacOSPlatformTheme;
@@ -62,7 +61,6 @@ public:
 private:
     std::shared_ptr<UiConfiguration> m_configuration;
     std::shared_ptr<api::ThemeApi> m_theme;
-    WidgetStyle* m_widgetStyle = nullptr; // becomes owned by QApplication
 
     #ifdef Q_OS_MAC
     std::shared_ptr<MacOSPlatformTheme> m_platformTheme;

@@ -27,7 +27,9 @@
 #ifndef NO_QT_SUPPORT
 #include <QQmlEngine>
 #include <QQmlContext>
-#include <QWidget>
+#include <QObject>
+
+class QWidget;
 
 muse::Contextable::GetContext muse::iocCtxForQmlObject(const QObject* o)
 {
@@ -73,7 +75,7 @@ muse::Contextable::GetContext muse::iocCtxForQWidget(const QWidget* w)
             return modularity::ContextPtr();
         }
 
-        const QObject* obj = w;
+        const QObject* obj = reinterpret_cast<const QObject*>(w);
         while (obj) {
             bool ok = false;
             int ctxId = obj->property("ioc_context").toInt(&ok);

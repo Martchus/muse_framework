@@ -31,10 +31,6 @@ target_sources(muse_interactive PRIVATE
     api/interactiveapi.cpp
     api/interactiveapi.h
 
-    dev/testdialog.cpp
-    dev/testdialog.h
-    dev/testdialog.ui
-
     internal/filedialogfilters.cpp
     internal/filedialogfilters.h
     internal/iinteractiveprovider.h
@@ -42,8 +38,6 @@ target_sources(muse_interactive PRIVATE
     internal/interactive.h
     internal/interactiveuriregister.cpp
     internal/interactiveuriregister.h
-    internal/widgetdialogadapter.cpp
-    internal/widgetdialogadapter.h
     internal/platforminteractive.cpp
     internal/platforminteractive.h
 )
@@ -78,7 +72,7 @@ endif()
 target_link_libraries(muse_interactive PRIVATE muse::ui)
 
 if (MUSE_QT_SUPPORT)
-    target_link_libraries(muse_interactive PUBLIC Qt::Core Qt::Gui Qt::Quick Qt::Widgets)
+    target_link_libraries(muse_interactive PUBLIC Qt::Core Qt::Gui Qt::Quick)
 endif()
 
 if (MUSE_MODULE_INTERACTIVE_TESTS)

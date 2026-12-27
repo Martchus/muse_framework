@@ -102,8 +102,6 @@ qt_add_qml_module(muse_uicomponents_qml
         validators/doubleinputvalidator.h
         validators/intinputvalidator.cpp
         validators/intinputvalidator.h
-        widgetview.cpp
-        widgetview.h
         windowview.cpp
         windowview.h
 
@@ -256,9 +254,6 @@ endif()
 target_include_directories(muse_uicomponents_qml PRIVATE internal validators)
 
 target_link_libraries(muse_uicomponents_qml PRIVATE Qt::Qml)
-
-# For widgetview.cpp
-target_link_libraries(muse_uicomponents_qml PRIVATE Qt::Widgets)
 
 if (MUSE_MODULE_UI_TESTS)
     add_subdirectory(tests)

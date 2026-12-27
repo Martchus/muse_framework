@@ -26,7 +26,6 @@
 #include <QJsonObject>
 #include <QScreen>
 #include <QSettings>
-#include <QApplication>
 
 #include "uiconfiguration.h"
 #include "global/configreader.h"

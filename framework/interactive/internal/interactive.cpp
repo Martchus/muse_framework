@@ -22,15 +22,11 @@
 
 #include "interactive.h"
 
-#include <QColorDialog>
-#include <QDialog>
-#include <QFileDialog>
 #include <QGuiApplication>
 #include <QMetaProperty>
 #include <QMetaType>
 #include <QQmlEngine>
 #include <QUrl>
-#include <QWidget>
 #include <QWindow>
 
 #include "async/async.h"
@@ -40,8 +36,6 @@
 #include "diagnostics/diagnosticutils.h"
 
 #include "filedialogfilters.h"
-#include "widgetdialogadapter.h"
-#include "ui/view/widgetdialog.h"
 
 #include "muse_framework_config.h"
 
@@ -81,14 +75,6 @@ Interactive::Interactive(const muse::modularity::ContextPtr& ctx)
 {
     connect(qApp, &QGuiApplication::focusWindowChanged, this, [this](QWindow* window) {
         raiseWindowInStack(window);
-    });
-
-    connect(qApp, &QGuiApplication::focusObjectChanged, this, [this](QObject* obj) {
-        auto widget = dynamic_cast<QWidget*>(obj);
-
-        if (widget && widget->isWindow()) {
-            raiseWindowInStack(widget);
-        }
     });
 }
 
@@ -306,13 +292,15 @@ void Interactive::showProgress(const std::string& title, Progress progress)
     openAsync(uri, params);
 }
 
-#ifdef Q_OS_LINUX
 // see QQuickPlatformFileDialog::FileMode
 enum class FileDialogMode {
     OpenFile = 0,
     OpenFiles = 1,
     SaveFile = 2
 };
+
+static constexpr int FileDialogOptionDontConfirmOverwrite = 0x00000004;
+static constexpr int FileDialogOptionHideNameFilterDetails = 0x00000020;
 
 static UriQuery makeSelectFileQuery(FileDialogMode mode, const std::string& title, const io::path_t& current,
                                     const std::vector<std::string>& filter, const int options = 0)
@@ -321,7 +309,7 @@ static UriQuery makeSelectFileQuery(FileDialogMode mode, const std::string& titl
     q.set("title", title);
 
     const bool isOpenMode = mode == FileDialogMode::OpenFile || mode == FileDialogMode::OpenFiles;
-    const bool hidesFilterDetails = options & QFileDialog::HideNameFilterDetails;
+    const bool hidesFilterDetails = options & FileDialogOptionHideNameFilterDetails;
     const bool matchCaseInsensitively = isOpenMode && hidesFilterDetails;
 
     ValList filterList;
@@ -342,80 +330,9 @@ static UriQuery makeSelectFileQuery(FileDialogMode mode, const std::string& titl
     return q;
 }
 
-#endif
-
-#ifndef Q_OS_LINUX
-static QString filterToString(const std::vector<std::string>& filter)
-{
-    QStringList result;
-    for (const std::string& nameFilter : filter) {
-        result << QString::fromStdString(nameFilter);
-    }
-
-    return result.join(";;");
-}
-
-static io::path_t firstPath(const QStringList& paths)
-{
-    return paths.first();
-}
-
-static io::paths_t allPaths(const QStringList& paths)
-{
-    io::paths_t result;
-    result.reserve(paths.size());
-    for (const QString& path : paths) {
-        result.emplace_back(path);
-    }
-
-    return result;
-}
-
-template<typename T>
-static async::Promise<T> openFileDialog(QFileDialog* dlg, QWindow* parent, std::function<T(const QStringList&)> toResult)
-{
-    return async::make_promise<T>([dlg, parent, toResult](auto resolve, auto reject) {
-        QObject::connect(dlg, &QFileDialog::finished, [dlg, resolve, reject, toResult](int result) {
-            DEFER {
-                //! Must be called AFTER resolve/reject, as they may process posted events
-                dlg->deleteLater();
-            };
-
-            const QStringList paths = dlg->selectedFiles();
-
-            if (result != QDialog::Accepted || paths.isEmpty()) {
-                Ret ret = muse::make_ret(Ret::Code::Cancel);
-                (void)reject(ret.code(), ret.text());
-                return;
-            }
-
-            (void)resolve(toResult(paths));
-        });
-
-        //! NOTE Without a parent, the native dialog is blocked by an open modal window
-        dlg->winId();
-        dlg->windowHandle()->setTransientParent(parent);
-
-        dlg->open();
-
-        return async::Promise<T>::Result::unchecked();
-    }, async::PromiseType::AsyncByBody);
-}
-
-#endif
-
 async::Promise<io::path_t> Interactive::selectOpeningFile(const std::string& title, const io::path_t& dir,
                                                           const std::vector<std::string>& filter)
 {
-#ifndef Q_OS_LINUX
-    QFileDialog* dlg = new QFileDialog(nullptr, QString::fromStdString(title), dir.toQString(), filterToString(filter));
-
-    dlg->setFileMode(QFileDialog::ExistingFile);
-
-    return openFileDialog<io::path_t>(dlg, topWindow(), firstPath);
-
-#else
-
     UriQuery q = makeSelectFileQuery(FileDialogMode::OpenFile, title, dir, filter);
 
     async::Promise<Val> promise = openAsync(q);
@@ -427,23 +344,13 @@ async::Promise<io::path_t> Interactive::selectOpeningFile(const std::string& tit
         }).onReject(this, [resolve, reject](int code, const std::string& err) {
             (void)reject(code, err);
         });
-        return async::Promise<io::path_t>::Result::unchecked();
+        return async::Promise<io::path_t>::dummy_result();
     }, async::PromiseType::AsyncByBody);
-#endif
 }
 
 async::Promise<io::paths_t> Interactive::selectOpeningFiles(const std::string& title, const io::path_t& dir,
                                                             const std::vector<std::string>& filter)
 {
-#ifndef Q_OS_LINUX
-    QFileDialog* dlg = new QFileDialog(nullptr, QString::fromStdString(title), dir.toQString(), filterToString(filter));
-
-    dlg->setFileMode(QFileDialog::ExistingFiles);
-
-    return openFileDialog<io::paths_t>(dlg, topWindow(), allPaths);
-
-#else
-
     UriQuery q = makeSelectFileQuery(FileDialogMode::OpenFiles, title, dir, filter);
 
     async::Promise<Val> promise = openAsync(q);
@@ -459,20 +366,13 @@ async::Promise<io::paths_t> Interactive::selectOpeningFiles(const std::string& t
         }).onReject(this, [reject](int code, const std::string& err) {
             (void)reject(code, err);
         });
-        return async::Promise<io::paths_t>::Result::unchecked();
+        return async::Promise<io::paths_t>::dummy_result();
     }, async::PromiseType::AsyncByBody);
-#endif
 }
 
 io::path_t Interactive::selectOpeningFileSync(const std::string& title, const io::path_t& dir, const std::vector<std::string>& filter,
                                               const int options)
 {
-#ifndef Q_OS_LINUX
-    const QFileDialog::Options qoptions = QFileDialog::Options::fromInt(options);
-    QString result = QFileDialog::getOpenFileName(nullptr, QString::fromStdString(title), dir.toQString(), filterToString(
-                                                      filter), nullptr, qoptions);
-    return result;
-#else
     UriQuery q = makeSelectFileQuery(FileDialogMode::OpenFile, title, dir, filter, options);
 
     RetVal<Val> rv = openSync(q);
@@ -481,18 +381,11 @@ io::path_t Interactive::selectOpeningFileSync(const std::string& title, const io
     }
 
     return QUrl::fromUserInput(rv.val.toQString()).toLocalFile();
-#endif
 }
 
 io::paths_t Interactive::selectOpeningFilesSync(const std::string& title, const io::path_t& dir, const std::vector<std::string>& filter,
                                                 const int options)
 {
-#ifndef Q_OS_LINUX
-    const QFileDialog::Options qoptions = QFileDialog::Options::fromInt(options);
-    const QStringList result = QFileDialog::getOpenFileNames(nullptr, QString::fromStdString(title), dir.toQString(), filterToString(
-                                                                 filter), nullptr, qoptions);
-    return allPaths(result);
-#else
     UriQuery q = makeSelectFileQuery(FileDialogMode::OpenFiles, title, dir, filter, options);
 
     RetVal<Val> rv = openSync(q);
@@ -509,25 +402,13 @@ io::paths_t Interactive::selectOpeningFilesSync(const std::string& title, const 
     }
 
     return paths;
-#endif
 }
 
 async::Promise<io::path_t> Interactive::selectSavingFile(const std::string& title, const io::path_t& dir,
                                                          const std::vector<std::string>& filter, bool confirmOverwrite)
 {
-#ifndef Q_OS_LINUX
-    QFileDialog* dlg = new QFileDialog(nullptr, QString::fromStdString(title), dir.toQString(), filterToString(filter));
-
-    dlg->setAcceptMode(QFileDialog::AcceptSave);
-    dlg->setFileMode(QFileDialog::AnyFile);
-    dlg->setOption(QFileDialog::DontConfirmOverwrite, !confirmOverwrite);
-
-    return openFileDialog<io::path_t>(dlg, topWindow(), firstPath);
-
-#else
-
     UriQuery q
-        = makeSelectFileQuery(FileDialogMode::SaveFile, title, dir, filter, !confirmOverwrite ? QFileDialog::DontConfirmOverwrite : 0);
+        = makeSelectFileQuery(FileDialogMode::SaveFile, title, dir, filter, !confirmOverwrite ? FileDialogOptionDontConfirmOverwrite : 0);
 
     async::Promise<Val> promise = openAsync(q);
 
@@ -538,24 +419,15 @@ async::Promise<io::path_t> Interactive::selectSavingFile(const std::string& titl
         }).onReject(this, [resolve, reject](int code, const std::string& err) {
             (void)reject(code, err);
         });
-        return async::Promise<io::path_t>::Result::unchecked();
+        return async::Promise<io::path_t>::dummy_result();
     }, async::PromiseType::AsyncByBody);
-#endif
 }
 
 io::path_t Interactive::selectSavingFileSync(const std::string& title, const io::path_t& dir, const std::vector<std::string>& filter,
                                              bool confirmOverwrite)
 {
-#ifndef Q_OS_LINUX
-    QFileDialog::Options options;
-    options.setFlag(QFileDialog::DontConfirmOverwrite, !confirmOverwrite);
-    QString result = QFileDialog::getSaveFileName(nullptr, QString::fromStdString(title), dir.toQString(), filterToString(
-                                                      filter), nullptr, options);
-    return result;
-#else
-
     UriQuery q
-        = makeSelectFileQuery(FileDialogMode::SaveFile, title, dir, filter, !confirmOverwrite ? QFileDialog::DontConfirmOverwrite : 0);
+        = makeSelectFileQuery(FileDialogMode::SaveFile, title, dir, filter, !confirmOverwrite ? FileDialogOptionDontConfirmOverwrite : 0);
 
     RetVal<Val> rv = openSync(q);
     if (!rv.ret) {
@@ -563,21 +435,10 @@ io::path_t Interactive::selectSavingFileSync(const std::string& title, const io:
     }
 
     return QUrl::fromUserInput(rv.val.toQString()).toLocalFile();
-#endif
 }
 
 async::Promise<io::path_t> Interactive::selectDirectory(const std::string& title, const io::path_t& dir)
 {
-#ifndef Q_OS_LINUX
-    QFileDialog* dlg = new QFileDialog(nullptr, QString::fromStdString(title), dir.toQString());
-
-    dlg->setFileMode(QFileDialog::Directory);
-    dlg->setOption(QFileDialog::ShowDirsOnly);
-
-    return openFileDialog<io::path_t>(dlg, topWindow(), firstPath);
-
-#else
-
     UriQuery q("muse://interactive/selectdir");
     q.set("title", title);
     q.set("folder", QUrl::fromLocalFile(dir.toQString()).toLocalFile().toStdString());
@@ -591,9 +452,8 @@ async::Promise<io::path_t> Interactive::selectDirectory(const std::string& title
         }).onReject(this, [reject](int code, const std::string& err) {
             (void)reject(code, err);
         });
-        return async::Promise<io::path_t>::Result::unchecked();
+        return async::Promise<io::path_t>::dummy_result();
     }, async::PromiseType::AsyncByBody);
-#endif
 }
 
 async::Promise<io::paths_t> Interactive::selectMultipleDirectories(const std::string& title, const io::path_t& dir,
@@ -613,17 +473,12 @@ async::Promise<io::paths_t> Interactive::selectMultipleDirectories(const std::st
         }).onReject(this, [reject](int code, const std::string& err) {
             (void)reject(code, err);
         });
-        return async::Promise<io::paths_t>::Result::unchecked();
+        return async::Promise<io::paths_t>::dummy_result();
     }, async::PromiseType::AsyncByBody);
 }
 
 io::path_t Interactive::selectDirectorySync(const std::string& title, const io::path_t& dir)
 {
-#ifndef Q_OS_LINUX
-    QString result = QFileDialog::getExistingDirectory(nullptr, QString::fromStdString(title), dir.toQString());
-    return result;
-#else
-
     UriQuery q("muse://interactive/selectdir");
     q.set("title", title);
     q.set("folder", QUrl::fromLocalFile(dir.toQString()).toLocalFile().toStdString());
@@ -634,7 +489,6 @@ io::path_t Interactive::selectDirectorySync(const std::string& title, const io::
     }
 
     return QUrl::fromUserInput(rv.val.toQString()).toLocalFile();
-#endif
 }
 
 io::paths_t Interactive::selectMultipleDirectoriesSync(const std::string& title, const io::path_t& dir,
@@ -653,92 +507,12 @@ io::paths_t Interactive::selectMultipleDirectoriesSync(const std::string& title,
     return io::pathsFromString(result.val.toString());
 }
 
-static std::vector<QColor> getCustomColors()
+async::Promise<Color> Interactive::selectColor(const Color& color, const std::string&, bool)
 {
-    const int customColorCount = QColorDialog::customCount();
-    std::vector<QColor> customColors;
-    customColors.reserve(customColorCount);
-    for (int i = 0; i < customColorCount; ++i) {
-        customColors.push_back(QColorDialog::customColor(i));
-    }
-
-    return customColors;
-}
-
-static void setCustomColors(const std::vector<QColor>& customColors)
-{
-    const int customColorCount = std::min(QColorDialog::customCount(), static_cast<int>(customColors.size()));
-    for (int i = 0; i < customColorCount; ++i) {
-        QColorDialog::setCustomColor(i, customColors[i]);
-    }
-}
-
-async::Promise<Color> Interactive::selectColor(const Color& color, const std::string& title, bool allowAlpha)
-{
-    if (m_isSelectColorOpened) {
-        LOGW() << "already opened";
-        return async::make_promise<Color>([](auto, auto reject) {
-            Ret ret = muse::make_ret(Ret::Code::UnknownError);
-            return reject(ret.code(), ret.text());
-        });
-    }
-
-    m_isSelectColorOpened = true;
-
-    setCustomColors(uiConfiguration()->colorDialogCustomColors());
-
-    return async::make_promise<Color>([this, color, title, allowAlpha](auto resolve, auto reject) {
-        //! FIX https://github.com/musescore/MuseScore/issues/23208
-#ifdef MUSE_MODULE_SHORTCUTS_V2
-        shortcutsController()->setActive(false);
-#else
-        shortcutsRegister()->setActive(false);
-#endif
-
-        QColorDialog* dlg = new QColorDialog();
-        if (!title.empty()) {
-            dlg->setWindowTitle(QString::fromStdString(title));
-        }
-
-        QColor currentColor = color.toQColor();
-
-        // If the color is fully transparent, set alpha to opaque, to avoid "Hm, nothing happened" user confusion
-        if (currentColor.alpha() == 0) {
-            currentColor.setAlpha(255);
-        }
-
-        dlg->setCurrentColor(currentColor);
-        dlg->setOption(QColorDialog::ShowAlphaChannel, allowAlpha);
-
-        QObject::connect(dlg, &QColorDialog::finished, [this, dlg, resolve, reject](int result) {
-            DEFER {
-                //! Must be called AFTER resolve/reject, as they may process posted events
-                dlg->deleteLater();
-            };
-
-            uiConfiguration()->setColorDialogCustomColors(getCustomColors());
-
-            m_isSelectColorOpened = false;
-#ifdef MUSE_MODULE_SHORTCUTS_V2
-            shortcutsController()->setActive(true);
-#else
-            shortcutsRegister()->setActive(true);
-#endif
-
-            if (result != QDialog::Accepted) {
-                Ret ret = muse::make_ret(Ret::Code::Cancel);
-                (void)reject(ret.code(), ret.text());
-                return;
-            }
-
-            QColor selectedColor = dlg->selectedColor();
-            (void)resolve(Color::fromQColor(selectedColor));
-        });
-
-        dlg->open();
-
+    return async::make_promise<Color>([color](auto resolve, auto) {
+        (void)resolve(color);
         return async::Promise<Color>::dummy_result();
-    }, async::PromiseType::AsyncByBody);
+    });
 }
 
 bool Interactive::isSelectColorOpened() const
@@ -949,12 +723,8 @@ void Interactive::raise(const UriQuery& uri)
 
         ContainerMeta openMeta = uriRegister()->meta(objectInfo.query.uri());
         switch (openMeta.type) {
-        case ContainerMeta::QWidgetDialog: {
-            if (auto window = dynamic_cast<QWidget*>(objectInfo.window)) {
-                window->raise();
-                window->activateWindow();
-            }
-        } break;
+        case ContainerMeta::QWidgetDialog:
+            break;
         case ContainerMeta::QmlDialog:
             raiseQml(objectInfo.objectId);
             break;
@@ -1000,7 +770,7 @@ std::vector<Interactive::ObjectInfo> Interactive::openDialogs() const
             return false;
         }
         ContainerMeta meta = uriRegister()->meta(obj.query.uri());
-        return meta.type == ContainerMeta::QWidgetDialog || meta.type == ContainerMeta::QmlDialog;
+        return meta.type == ContainerMeta::QmlDialog;
     });
 }
 
@@ -1037,13 +807,8 @@ Promise<Ret> Interactive::closeObjects(const std::vector<ObjectInfo>& objs)
 
             ContainerMeta meta = uriRegister()->meta(obj.query.uri());
             switch (meta.type) {
-                case ContainerMeta::QWidgetDialog: {
-                    if (auto window = dynamic_cast<QWidget*>(obj.window)) {
-                        ok = window->close();
-                    } else {
-                        ok = false;
-                    }
-                } break;
+                case ContainerMeta::QWidgetDialog:
+                    break;
                 case ContainerMeta::QmlDialog:
                     closeQml(obj.objectId);
                     break;
@@ -1168,17 +933,7 @@ QWindow* Interactive::topWindow() const
         ASSERT_X("Window must have a parent!");
     }
 
-    if (!last.window->isWidgetType()) {
-        QWindow* qwindow = qobject_cast<QWindow*>(last.window);
-        IF_ASSERT_FAILED(qwindow) {
-            return mainWin;
-        }
-        return qwindow;
-    }
-
-    // QWidget
-    QWidget* qwidget = qobject_cast<QWidget*>(last.window);
-    QWindow* qwindow = qwidget->windowHandle();
+    QWindow* qwindow = qobject_cast<QWindow*>(last.window);
     IF_ASSERT_FAILED(qwindow) {
         return mainWin;
     }
@@ -1251,71 +1006,10 @@ RetVal<Val> Interactive::toRetVal(const QVariant& jsrv) const
     return rv;
 }
 
-RetVal<Interactive::OpenData> Interactive::openWidgetDialog(const Uri& uri, const QVariantMap& params)
+RetVal<Interactive::OpenData> Interactive::openWidgetDialog(const Uri&, const QVariantMap&)
 {
     RetVal<OpenData> result;
-
-    ContainerMeta meta = uriRegister()->meta(uri);
-    int widgetMetaTypeId = meta.widgetMetaTypeId;
-
-    static int count(0);
-    QString objectId = QString("%1_%2").arg(widgetMetaTypeId).arg(++count);
-
-    QMetaType metaType = QMetaType(widgetMetaTypeId);
-    ui::WidgetDialog* dialog = static_cast<ui::WidgetDialog*>(metaType.create());
-
-    if (!dialog) {
-        result.ret = make_ret(Ret::Code::UnknownError);
-        return result;
-    }
-
-    dialog->setProperty("ioc_context", iocContext()->id);
-
-    dialog->classBegin();
-
-    fillData(dialog, params);
-
-    dialog->componentComplete();
-
-    //! NOTE Will be deleted with the dialog
-    WidgetDialogAdapter* adapter = new WidgetDialogAdapter(dialog);
-    adapter->onShow([this, objectId, dialog]() {
-        if (isOpened(objectId).val) {
-            LOGE() << "Dialog is already opened: " << objectId << ", ignoring this show event";
-            return;
-        }
-
-        async::Async::call(this, [this, objectId, dialog]() {
-            QQmlEngine::setObjectOwnership(dialog, QQmlEngine::CppOwnership);
-            QQmlEngine::setObjectOwnership(dialog->windowHandle(), QQmlEngine::CppOwnership);
-            onOpen(ContainerMeta::QWidgetDialog, objectId, dialog->window());
-        });
-    })
-    .onHide([this, objectId, dialog]() {
-        if (!isOpened(objectId).val) {
-            LOGE() << "Dialog is not opened: " << objectId << ", ignoring this hide event";
-            return;
-        }
-
-        QDialog::DialogCode dialogCode = static_cast<QDialog::DialogCode>(dialog->result());
-        Ret::Code errorCode = dialogCode == QDialog::Accepted ? Ret::Code::Ok : Ret::Code::Cancel;
-
-        QVariantMap ret;
-        ret["errcode"] = static_cast<int>(errorCode);
-
-        onClose(objectId, ret);
-
-        dialog->deleteLater();
-    });
-
-    bool modal = params.value("modal", "true") == "true";
-    dialog->setWindowModality(modal ? Qt::ApplicationModal : Qt::NonModal);
-    dialog->show();
-    dialog->activateWindow(); // give keyboard focus to aid blind users
-
-    result.ret = make_ret(Ret::Code::Ok);
-    result.val.objectId = objectId;
-
+    result.ret = make_ret(Ret::Code::NotImplemented);
     return result;
 }
 
