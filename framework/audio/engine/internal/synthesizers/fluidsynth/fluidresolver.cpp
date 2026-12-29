@@ -59,7 +59,13 @@ ISynthesizerPtr FluidResolver::resolveSynth(const TrackId /*trackId*/, const Aud
     auto search = m_resourcesCache.find(params.resourceMeta.id);
     if (search == m_resourcesCache.end()) {
         LOGE() << "Not found: " << params.resourceMeta.id;
-        return nullptr;
+        if (!m_resourcesCache.empty()) {
+            search = m_resourcesCache.begin();
+        } else {
+            FluidSynthPtr synth = std::make_shared<FluidSynth>(params);
+            synth->init(spec);
+            return synth;
+        }
     }
 
     FluidSynthPtr synth = std::make_shared<FluidSynth>(params);

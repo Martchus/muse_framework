@@ -140,7 +140,7 @@ void EventAudioNode::applyInputParams(const AudioInputParams& requiredParams)
 
     if (!synth.ret) {
         synth = audioFactory()->makeDefaultSynth(m_trackId);
-        IF_ASSERT_FAILED(synth.val) {
+        if (!synth.val) {
             LOGE() << "Default synth not found!";
             return;
         }
