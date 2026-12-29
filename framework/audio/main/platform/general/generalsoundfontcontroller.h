@@ -42,6 +42,7 @@ public:
     GeneralSoundFontController() = default;
 
     void loadSoundFonts() override;
+    void loadSoundFont(const synth::SoundFontUri& uri) override;
     void addSoundFont(const synth::SoundFontUri& uri) override;
 
 private:

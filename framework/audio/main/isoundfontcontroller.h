@@ -36,6 +36,11 @@ public:
 
     virtual void loadSoundFonts() = 0;
 
+    virtual void loadSoundFont(const synth::SoundFontUri& uri)
+    {
+        addSoundFont(uri);
+    }
+
     virtual void addSoundFont(const synth::SoundFontUri& uri) = 0;
 };
 }

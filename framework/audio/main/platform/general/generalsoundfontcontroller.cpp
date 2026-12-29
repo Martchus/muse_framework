@@ -71,6 +71,11 @@ void GeneralSoundFontController::loadSoundFonts(const std::vector<io::path_t>& p
     channel()->send(rpc::make_request(rpc::GLOBAL_CTX_ID, MsgCode::LoadSoundFonts, RpcPacker::pack(uris)));
 }
 
+void GeneralSoundFontController::loadSoundFont(const synth::SoundFontUri& uri)
+{
+    channel()->send(rpc::make_request(rpc::GLOBAL_CTX_ID, MsgCode::LoadSoundFonts, RpcPacker::pack(std::vector<synth::SoundFontUri>{ uri })));
+}
+
 void GeneralSoundFontController::addSoundFont(const synth::SoundFontUri& uri)
 {
     channel()->send(rpc::make_request(rpc::GLOBAL_CTX_ID, MsgCode::AddSoundFont, RpcPacker::pack(uri)));
