@@ -38,12 +38,19 @@ class GeneralSoundFontController : public ISoundFontController, public async::As
     GlobalInject<rpc::IRpcChannel> channel;
     GlobalInject<io::IFileSystem> fileSystem;
 
+    async::Notification m_soundFontsLoaded;
+    bool m_subscribed = false;
+
+    void ensureSubscribed();
+
 public:
     GeneralSoundFontController() = default;
+    ~GeneralSoundFontController() override;
 
     void loadSoundFonts() override;
     void loadSoundFont(const synth::SoundFontUri& uri) override;
     void addSoundFont(const synth::SoundFontUri& uri) override;
+    async::Notification soundFontsLoaded() const override;
 
 private:
 

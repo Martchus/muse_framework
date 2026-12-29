@@ -39,5 +39,10 @@ public:
     void loadSoundFonts() override;
 
     void addSoundFont(const synth::SoundFontUri& uri) override;
+
+    async::Notification soundFontsLoaded() const override
+    {
+        return {};
+    }
 };
 }

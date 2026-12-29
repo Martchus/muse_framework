@@ -31,8 +31,34 @@ using namespace muse::audio;
 using namespace muse::audio::rpc;
 using namespace muse::audio::synth;
 
+GeneralSoundFontController::~GeneralSoundFontController()
+{
+    if (m_subscribed) {
+        if (auto ch = channel()) {
+            ch->onNotification(rpc::GLOBAL_CTX_ID, MsgCode::SoundFontsChanged, nullptr);
+        }
+    }
+}
+
+void GeneralSoundFontController::ensureSubscribed()
+{
+    if (m_subscribed) {
+        return;
+    }
+    auto ch = channel();
+    if (!ch) {
+        return;
+    }
+    m_subscribed = true;
+    ch->onNotification(rpc::GLOBAL_CTX_ID, MsgCode::SoundFontsChanged, [this](const rpc::Msg&) {
+        m_soundFontsLoaded.notify();
+    });
+}
+
 void GeneralSoundFontController::loadSoundFonts()
 {
+    ensureSubscribed();
+
     configuration()->soundFontDirectoriesChanged().onReceive(this, [this](const io::paths_t&) {
         doLoadSoundFonts();
     });
@@ -73,10 +99,16 @@ void GeneralSoundFontController::loadSoundFonts(const std::vector<io::path_t>& p
 
 void GeneralSoundFontController::loadSoundFont(const synth::SoundFontUri& uri)
 {
+    ensureSubscribed();
     channel()->send(rpc::make_request(rpc::GLOBAL_CTX_ID, MsgCode::LoadSoundFonts, RpcPacker::pack(std::vector<synth::SoundFontUri>{ uri })));
 }
 
 void GeneralSoundFontController::addSoundFont(const synth::SoundFontUri& uri)
 {
     channel()->send(rpc::make_request(rpc::GLOBAL_CTX_ID, MsgCode::AddSoundFont, RpcPacker::pack(uri)));
+}
+
+async::Notification GeneralSoundFontController::soundFontsLoaded() const
+{
+    return m_soundFontsLoaded;
 }

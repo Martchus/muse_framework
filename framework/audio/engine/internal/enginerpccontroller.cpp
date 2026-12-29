@@ -178,6 +178,10 @@ void EngineRpcController::init()
         return make_response_ret(msg, make_ok());
     });
 
+    soundFontRepository()->soundFontsChanged().onNotify(this, [this]() {
+        channel()->send(rpc::make_notification(GLOBAL_CTX_ID, MsgCode::SoundFontsChanged));
+    });
+
     // Engine Conf
     onLongRequest(GLOBAL_CTX_ID, MsgCode::EngineConfigChanged, [this](const Msg& msg) {
         AudioEngineConfig conf;

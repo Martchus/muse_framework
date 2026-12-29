@@ -42,5 +42,7 @@ public:
     }
 
     virtual void addSoundFont(const synth::SoundFontUri& uri) = 0;
+
+    virtual async::Notification soundFontsLoaded() const = 0;
 };
 }

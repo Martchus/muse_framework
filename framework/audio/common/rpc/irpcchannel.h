@@ -132,6 +132,7 @@ enum class MsgCode {
     LoadSoundFonts,
     AddSoundFont,
     AddSoundFontData,
+    SoundFontsChanged,
 
     // Transport
     TransportEventReceived,
@@ -232,6 +233,7 @@ inline std::string to_string(MsgCode m)
     case MsgCode::LoadSoundFonts: return "LoadSoundFonts";
     case MsgCode::AddSoundFont: return "AddSoundFont";
     case MsgCode::AddSoundFontData: return "AddSoundFontData";
+    case MsgCode::SoundFontsChanged: return "SoundFontsChanged";
 
     // Transport
     case MsgCode::TransportEventReceived: return "TransportEventReceived";
